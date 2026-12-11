@@ -1,0 +1,60 @@
+name: Weekly AI bill alert
+
+on:
+  schedule:
+    # 13:00 UTC Monday = 8:00 a.m. Eastern Standard Time.
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the Legislature site
+        run: python scripts/weekly_check.py
+
+      - name: Commit the alert
+        run: |
+          git config user.name "wv-ai-tracker"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No file changes."
+          else
+            git commit -m "Weekly AI bill alert $(date -u +%F)"
+            git push
+          fi
+
+      - name: Open the weekly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="WV AI bill alert — week of $(date -u +%G-W%V)"
+          # Prefer the week-of date written by the checker.
+          if [ -f alerts/latest.md ]; then
+            WEEK=$(grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' alerts/latest.md | head -1)
+            TITLE="WV AI bill alert — week of ${WEEK}"
+          fi
+          EXISTING=$(gh issue list --search "in:title ${TITLE}" --state open --json number --jq 'length')
+          if [ "$EXISTING" != "0" ]; then
+            echo "Issue already open."
+            exit 0
+          fi
+          gh issue create --title "$TITLE" --body-file alerts/latest.md
+
+      - name: Push the alert
+        run: |
+          TOPIC="wv-ai-leg-8f3c2a91"
+          TITLE=$(head -1 alerts/latest.md | sed 's/^# //')
+          # ntfy message, public legislative status only
+          curl -fsS -H "Title: ${TITLE}" -H "Tags: scroll" --data-binary @alerts/latest.md "https://ntfy.sh/${TOPIC}"

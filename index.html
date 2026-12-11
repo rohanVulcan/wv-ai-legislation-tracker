@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>West Virginia AI legislation tracker</title>
+<meta name="description" content="Filterable tracker of West Virginia bills introduced in 2025 and 2026 that would regulate artificial intelligence. Includes SB 484.">
+<style>
+  :root {
+    --navy: #1b365d;
+    --navy-2: #24497a;
+    --gold: #b8954a;
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9e2ec;
+    --bg: #f4f7fb;
+    --card: #ffffff;
+    --enacted: #1f6b4a;
+    --enacted-bg: #e5f4ec;
+    --failed: #8c2f39;
+    --failed-bg: #f8e8ea;
+    --adopted: #1d4e89;
+    --adopted-bg: #e8f0fa;
+    --focus: #1d4e89;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.45;
+  }
+  a { color: var(--focus); }
+  a:hover { text-decoration: none; }
+  header.top {
+    background: var(--navy);
+    color: white;
+    padding: 28px 32px 22px;
+    border-bottom: 4px solid var(--gold);
+  }
+  header.top h1 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  header.top p { margin: 0; max-width: 920px; color: #e6edf5; }
+  header.top .meta { margin-top: 10px; font-size: 13px; color: #c5d0dc; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 4px 0 16px; }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .stat .n { font-size: 26px; font-weight: 700; color: var(--navy); line-height: 1.1; }
+  .stat .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .alert {
+    background: #fffdf6;
+    border: 1px solid #e6d7a8;
+    border-left: 5px solid var(--gold);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  .alert h2 { margin: 0 0 6px; font-size: 16px; color: var(--navy); }
+  .alert p { margin: 4px 0; }
+  .alert .flag { font-weight: 650; }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: end;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 650; }
+  select, input[type="search"] {
+    font: inherit;
+    color: var(--ink);
+    border: 1px solid #b7c3d0;
+    border-radius: 6px;
+    padding: 7px 8px;
+    min-width: 160px;
+    background: white;
+  }
+  input[type="search"] { min-width: 240px; }
+  button.reset {
+    font: inherit;
+    background: white;
+    border: 1px solid #b7c3d0;
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+  button.reset:hover { border-color: var(--navy); }
+  .countline { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+  .table-wrap {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 10px; border-bottom: 1px solid var(--line); }
+  th {
+    position: sticky; top: 0;
+    background: var(--navy); color: white;
+    font-size: 12px; letter-spacing: 0.03em; text-transform: uppercase;
+    cursor: pointer; white-space: nowrap;
+  }
+  th:hover { background: var(--navy-2); }
+  tr:hover td { background: #f7fafc; }
+  .pill {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pill.Enacted { background: var(--enacted-bg); color: var(--enacted); }
+  .pill.Failed { background: var(--failed-bg); color: var(--failed); }
+  .pill.Adopted { background: var(--adopted-bg); color: var(--adopted); }
+  .title { font-weight: 650; }
+  .why { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .tools { margin: 14px 0 8px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
+  details.method {
+    margin-top: 18px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 14px 12px;
+  }
+  details.method summary { cursor: pointer; font-weight: 650; color: var(--navy); padding: 6px 0; }
+  footer { margin-top: 22px; font-size: 12px; color: var(--muted); }
+  .viewtabs { display: flex; gap: 8px; margin-bottom: 10px; }
+  .viewtabs button {
+    font: inherit; border: 1px solid var(--line); background: white;
+    border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  }
+  .viewtabs button.on { background: var(--navy); color: white; border-color: var(--navy); }
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    header.top { padding: 20px 16px; }
+    .wrap { padding: 14px 12px 32px; }
+  }
+  @media print {
+    header.top { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .filters, .tools, details, footer, .viewtabs { display: none; }
+    th { position: static; }
+    body { background: white; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>West Virginia AI legislation tracker</h1>
+  <p>Bills introduced in the 2025 and 2026 regular sessions that would regulate artificial intelligence — deepfakes, AI-generated child sexual abuse material, AI in health-care or insurance decisions, AI chatbots, government use of AI, and AI-generated election content. SB 484 is included.</p>
+  <div class="meta">Snapshot December 10, 2026 · Official source: West Virginia Legislature bill-status system · Anyone with this link can view this page</div>
+</header>
+<div class="wrap">
+  <section class="alert" id="alert">
+    <h2>Weekly alert — week of December 7, 2026</h2>
+    <p class="flag">No tracked bill had a new action this week.</p>
+    <p>The 2025 regular session adjourned April 12, 2025. The 2026 regular session adjourned March 14, 2026. No 2025 or 2026 special-session bill list is posted.</p>
+    <p class="flag">No new AI bill is filed for the 2027 regular session.</p>
+    <p>Prefiling opens December 14, 2026. The session begins January 13, 2027, and is scheduled to end March 13, 2027. The Monday check will flag any AI bill filed after prefiling opens.</p>
+    <p id="alert-extra"></p>
+  </section>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="viewtabs" role="tablist">
+    <button type="button" class="on" id="tab-bills" onclick="setView('bills')">Regulation bills</button>
+    <button type="button" id="tab-res" onclick="setView('resolutions')">AI resolutions</button>
+  </div>
+
+  <div class="filters">
+    <label>Session
+      <select id="f-session" onchange="render()"><option value="">All sessions</option></select>
+    </label>
+    <label>Status
+      <select id="f-status" onchange="render()"><option value="">All statuses</option></select>
+    </label>
+    <label>Topic
+      <select id="f-topic" onchange="render()"><option value="">All topics</option></select>
+    </label>
+    <label>Search title, sponsor, or bill number
+      <input id="f-q" type="search" placeholder="SB 484, deepfake, Woodrum…" oninput="render()">
+    </label>
+    <button class="reset" type="button" onclick="resetFilters()">Reset</button>
+  </div>
+  <p class="countline" id="countline"></p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-k="bill_number">Bill</th>
+          <th data-k="session">Session</th>
+          <th data-k="short_title">Short title</th>
+          <th data-k="lead_sponsor">Lead sponsor</th>
+          <th data-k="topic">Topic</th>
+          <th data-k="status">Status</th>
+          <th data-k="last_action_date">Last action</th>
+          <th>Official page</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <div class="tools">
+    <a href="WV_AI_Legislation_Tracker.xlsx">Download the spreadsheet (December 10, 2026 snapshot)</a>
+    <a href="feed.xml">Weekly alert RSS</a>
+    <a id="ntfy-link" href="#">Push-alert page</a>
+    <a href="https://www.wvlegislature.gov/bill_status/bill_status.cfm">Legislature bill status</a>
+  </div>
+  <details class="method">
+    <summary>How this list was built, and what was left off</summary>
+    <p>Every 2025 and 2026 regular-session introduced bill was text-searched for artificial intelligence, deepfake, synthetic media, chatbot, facial recognition, computer-generated, fabricated intimate image, and “AI” as a word. Titles of all bills and resolutions were screened the same way. A bill is on the regulation list only if it would restrict, require, penalize, or assign a public duty for the use of AI, synthetic media, a deepfake, an AI-generated sexual image, facial recognition, or an AI decision in health care, insurance, school, election, or government systems.</p>
+    <p>The Legislature’s site still says “Pending” for bills that died when the session adjourned. This tracker marks those bills Failed. The 2025 regular session adjourned sine die on April 12, 2025. The 2026 regular session adjourned sine die on March 14, 2026. No special-session bill list for 2025 or 2026 is posted on the bill-status system.</p>
+    <p>Left off, with reasons, in the spreadsheet sheet “Reviewed, not included”: data-center bills that only quote the federal AI executive order; geoengineering bills that define AI as a possible actor; age-verification bills that use facial recognition; budget lines for AI tutoring; and obscenity bills whose generic definition of “material” includes a computer-generated image. SB 240 is on the regulation list because sexual extortion expressly covers a computer-generated image. HB 4628 is on the list because it regulates government access to facial-recognition databases.</p>
+    <p>The official bill text controls. This page is a tracking aid, not a legal opinion. Short titles are the Legislature’s, including the spelling “artifical” in HB 5205.</p>
+  </details>
+  <footer>
+    Prepared December 10, 2026. Lead sponsors are the Legislature’s lead-sponsor field, with chamber added. Last-action dates are the latest dated action on the official history page.
+  </footer>
+</div>
+<script>
+const DATA = {"bills": [{"bill_number": "SB 484", "session": "2025 Regular Session", "year": 2025, "chamber": "Senate", "measure_type": "Bill", "short_title": "Relating to disclosures and penalties associated with use of synthetic media and artificial intelligence", "lead_sponsor": "Sen. Woodrum", "cosponsors": "Oliverio, Deeds", "topic": "Election synthetic media", "status": "Failed", "status_detail": "Failed — died at 2025 regular-session adjournment (April 12, 2025). Last location: Senate Rules, on 1st reading. Did not pass either chamber.", "official_site_status": "Pending (Senate Rules) — site does not flip failed bills after adjournment", "last_action_date": "2025-03-04", "last_action": "Referred to Rules on 1st reading", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=484&year=2025&sessiontype=RS&btype=bill", "similar": "", "why": "Prohibits distributing AI-manipulated synthetic media of a person within 90 days before an election, knowing it is false, without consent, and intending to injure a candidate or influence the result, unless a clear disclaimer is included. Misdemeanor fine up to $1,000 per violation, plus civil remedies. Committee substitute reported Feb. 27, 2025."}, {"bill_number": "SB 198", "session": "2025 Regular Session", "year": 2025, "chamber": "Senate", "measure_type": "Bill", "short_title": "Prohibiting creation, production, distribution, or possession of artificially generated child pornography", "lead_sponsor": "Sen. Grady", "cosponsors": "Deeds", "topic": "AI-generated CSAM and fabricated intimate images", "status": "Enacted", "status_detail": "Enacted. Approved by the Governor April 24, 2025. Chapter 80, Acts of the 2025 Regular Session. Effective July 9, 2025.", "official_site_status": "Signed — effective ninety days from passage (July 9, 2025)", "last_action_date": "2025-08-08", "last_action": "Chapter 80, Acts, Regular Session, 2025", "effective_date": "2025-07-09", "chapter": "Chapter 80 (2025)", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=198&year=2025&sessiontype=RS&btype=bill", "similar": "", "why": "Enrolled committee substitute amends §61-8C to cover computer-generated child pornography, including portrayals created with artificial intelligence, and amends §61-8-28a so nonconsensual disclosure of intimate images includes fabricated intimate images made with AI or similar technology."}, {"bill_number": "SB 170", "session": "2025 Regular Session", "year": 2025, "chamber": "Senate", "measure_type": "Bill", "short_title": "Stop Non-Consensual Distribution of Intimate Deep Fake Media Act", "lead_sponsor": "Sen. Chapman", "cosponsors": "", "topic": "Intimate deepfakes", "status": "Failed", "status_detail": "Failed — died in Senate Judiciary at 2025 adjournment (April 12, 2025). Did not pass either chamber.", "official_site_status": "Pending (Senate Judiciary)", "last_action_date": "2025-02-12", "last_action": "To Senate Judiciary", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=170&year=2025&sessiontype=RS&btype=bill", "similar": "Reintroduced as 2026 SB 454 and 2026 HB 5548", "why": "Would create a crime for intentionally or knowingly distributing a deep fake of a person's face showing sexual conduct the person did not engage in, without consent, with intent to coerce, harass, intimidate, or damage reputation."}, {"bill_number": "SB 240", "session": "2025 Regular Session", "year": 2025, "chamber": "Senate", "measure_type": "Bill", "short_title": "Updating crime of sexual extortion", "lead_sponsor": "Sen. Hamilton", "cosponsors": "Deeds, Rucker", "topic": "Sexual extortion — computer-generated images", "status": "Enacted", "status_detail": "Enacted. Approved by the Governor March 24, 2025. Chapter 75, Acts of the 2025 Regular Session. Effective June 12, 2025.", "official_site_status": "Signed — effective ninety days from passage (June 12, 2025)", "last_action_date": "2025-08-08", "last_action": "Chapter 75, Acts, Regular Session, 2025", "effective_date": "2025-06-12", "chapter": "Chapter 75 (2025)", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=240&year=2025&sessiontype=RS&btype=bill", "similar": "", "why": "Not an AI-only bill. The definition of 'image' for sexual extortion expressly includes a digital or computer-generated visual depiction, so sextortion using an AI-generated sexual image is covered. Included because it regulates that use."}, {"bill_number": "SB 688", "session": "2025 Regular Session", "year": 2025, "chamber": "Senate", "measure_type": "Bill", "short_title": "Providing for 4th Amendment Restoration Act", "lead_sponsor": "Sen. Rose", "cosponsors": "Thorne, Rucker, Willis, Hart", "topic": "Law enforcement AI and facial recognition", "status": "Failed", "status_detail": "Failed — died in Senate Government Organization at 2025 adjournment (April 12, 2025).", "official_site_status": "Pending (Senate Government Organization)", "last_action_date": "2025-03-04", "last_action": "To Senate Government Organization", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=688&year=2025&sessiontype=RS&btype=bill", "similar": "HB 2431 (2025); HB 4682 (2026)", "why": "Would limit law-enforcement use of listed surveillance and artificial-intelligence facial-recognition technologies to uses authorized by a warrant based on probable cause. Bill text is titled the Responsible Use of Facial Recognition Act in the body."}, {"bill_number": "SB 694", "session": "2025 Regular Session", "year": 2025, "chamber": "Senate", "measure_type": "Bill", "short_title": "Protecting state and local government systems and data from foreign entities", "lead_sponsor": "Sen. Rucker", "cosponsors": "Maynard, Hart", "topic": "Government use of AI", "status": "Failed", "status_detail": "Failed — reported from Government Organization and died in Senate Judiciary at 2025 adjournment (April 12, 2025).", "official_site_status": "Pending (Senate Judiciary)", "last_action_date": "2025-03-11", "last_action": "To Senate Judiciary (reported do pass, but first to Judiciary)", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=694&year=2025&sessiontype=RS&btype=bill", "similar": "Reintroduced as 2026 SB 70", "why": "Would prohibit state agency officials, employees, and contractors from using or procuring software, applications, or AI tools and AI algorithms owned by an entity in a designated foreign adversary country."}, {"bill_number": "HB 2431", "session": "2025 Regular Session", "year": 2025, "chamber": "House", "measure_type": "Bill", "short_title": "Fourth Amendment Restoration Act", "lead_sponsor": "Del. Anders", "cosponsors": "White, Coop-Gonzalez, Kump, Kimble, Dean, Bridges", "topic": "Law enforcement AI and facial recognition", "status": "Failed", "status_detail": "Failed — died in House Judiciary at 2025 adjournment (April 12, 2025).", "official_site_status": "Pending (House Judiciary)", "last_action_date": "2025-02-17", "last_action": "To House Judiciary", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=2431&year=2025&sessiontype=RS&btype=bill", "similar": "SB 688 (2025); HB 4682 (2026)", "why": "Would bar law-enforcement officers and anyone acting for law enforcement from using listed surveillance and artificial-intelligence technologies, including facial recognition, unless a warrant based on probable cause authorizes use against a specific person. Knowing and willful use would be a felony."}, {"bill_number": "HB 3187", "session": "2025 Regular Session", "year": 2025, "chamber": "House", "measure_type": "Bill", "short_title": "Relating to the West Virginia Task Force on Artificial Intelligence", "lead_sponsor": "Del. J. Cannon", "cosponsors": "Hanshaw (Mr. Speaker), Maynor, Linville, Hornby, Rohrbach, Kimble, Holstein, Riley, Young", "topic": "Government use of AI", "status": "Enacted", "status_detail": "Enacted. Approved by the Governor April 25, 2025. Chapter 38, Acts of the 2025 Regular Session. Effective July 9, 2025.", "official_site_status": "Signed — effective ninety days from passage (July 9, 2025)", "last_action_date": "2025-07-31", "last_action": "Chapter 38, Acts, Regular Session, 2025", "effective_date": "2025-07-09", "chapter": "Chapter 38 (2025)", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=3187&year=2025&sessiontype=RS&btype=bill", "similar": "Amends the 2024 task-force statute (HB 5690)", "why": "Amends §5A-6-9. Adds identification of AI-related economic opportunities to the Task Force's duties, replaces the one-time report with an annual report due July 1, and extends the Task Force through July 1, 2027. The Task Force recommends a statutory AI definition, public-sector AI practices, and legislation on rights and consumer data."}, {"bill_number": "SB 70", "session": "2026 Regular Session", "year": 2026, "chamber": "Senate", "measure_type": "Bill", "short_title": "Protecting state and local government systems and data from foreign entities", "lead_sponsor": "Sen. Rucker", "cosponsors": "Willis", "topic": "Government use of AI", "status": "Failed", "status_detail": "Failed — reported from Government Organization and died in Senate Judiciary at 2026 adjournment (March 14, 2026).", "official_site_status": "Pending (Senate Judiciary)", "last_action_date": "2026-02-06", "last_action": "To Senate Judiciary (reported do pass, but first to Judiciary)", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=70&year=2026&sessiontype=RS&btype=bill", "similar": "2025 SB 694", "why": "Would prohibit state officials, employees, and contractors from using applications, software, and artificial-intelligence algorithms owned by an entity in a foreign country of concern, and from procuring such AI tools."}, {"bill_number": "SB 454", "session": "2026 Regular Session", "year": 2026, "chamber": "Senate", "measure_type": "Bill", "short_title": "Stop Non-Consensual Distribution of Intimate Deep Fake Media Act", "lead_sponsor": "Sen. Chapman", "cosponsors": "", "topic": "Intimate deepfakes", "status": "Failed", "status_detail": "Failed — died in Senate Judiciary at 2026 adjournment (March 14, 2026).", "official_site_status": "Pending (Senate Judiciary)", "last_action_date": "2026-01-16", "last_action": "To Senate Judiciary", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=454&year=2026&sessiontype=RS&btype=bill", "similar": "HB 5548 (2026); SB 170 (2025)", "why": "Would create the Stop Non-Consensual Distribution of Intimate Deep Fake Media Act, criminalizing distribution of a deep fake depicting sexual conduct the person did not engage in, without consent."}, {"bill_number": "HB 4496", "session": "2026 Regular Session", "year": 2026, "chamber": "House", "measure_type": "Bill", "short_title": "To force any media/internet creator providing artificial intelligence created videos to have an identifying marker that allows viewers to know that the video is not real", "lead_sponsor": "Del. Flanigan", "cosponsors": "Brooks, Martin, Willis, Mallow, Butler, Akers, Maynor, Funkhouser, Roop, Hornby", "topic": "AI disclosure", "status": "Failed", "status_detail": "Failed — died in House Judiciary at 2026 adjournment (March 14, 2026).", "official_site_status": "Pending (House Judiciary)", "last_action_date": "2026-01-19", "last_action": "To House Judiciary", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=4496&year=2026&sessiontype=RS&btype=bill", "similar": "", "why": "Would add an Artificial Intelligence Media Disclosure article (§46A-9) requiring a clear and conspicuous disclosure, watermark, or spoken statement on AI-generated media. Video disclosures would have to appear for at least 3 seconds. Civil penalties up to $100,000 per day for an organization."}, {"bill_number": "HB 4628", "session": "2026 Regular Session", "year": 2026, "chamber": "House", "measure_type": "Bill", "short_title": "Protecting Everyone from Excessive Police Surveillance (PEEPS) Act", "lead_sponsor": "Del. Horst", "cosponsors": "Masters, Clark, Kimble, Martin, Ridenour, Phillips, Hillenbrand, Crouse, Mazzocchi, Kump", "topic": "Law enforcement AI and facial recognition", "status": "Failed", "status_detail": "Failed — died in House Judiciary at 2026 adjournment (March 14, 2026).", "official_site_status": "Pending (House Judiciary)", "last_action_date": "2026-01-21", "last_action": "To House Judiciary", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=4628&year=2026&sessiontype=RS&btype=bill", "similar": "", "why": "Would restrict government access to databases of photos, video, license-plate data, facial-recognition data, or cell-site data revealing locations more than 24 hours old, except with a warrant or listed exceptions. Included because it regulates government use of facial-recognition data. It is a surveillance-data bill, not a general AI statute."}, {"bill_number": "HB 4682", "session": "2026 Regular Session", "year": 2026, "chamber": "House", "measure_type": "Bill", "short_title": "Fourth Amendment Restoration Act", "lead_sponsor": "Del. Anders", "cosponsors": "Kump, Kimble, Horst, Ferrell, Dillon", "topic": "Law enforcement AI and facial recognition", "status": "Failed", "status_detail": "Failed — died in House Judiciary at 2026 adjournment (March 14, 2026).", "official_site_status": "Pending (House Judiciary)", "last_action_date": "2026-01-21", "last_action": "To House Judiciary", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=4682&year=2026&sessiontype=RS&btype=bill", "similar": "HB 2431 (2025); SB 688 (2025)", "why": "Would prohibit law-enforcement use of listed surveillance and artificial-intelligence technologies, including facial recognition, license-plate readers, and surveillance drones, without a person-specific warrant. Knowing and willful use would be a felony, with a private cause of action."}, {"bill_number": "HB 4770", "session": "2026 Regular Session", "year": 2026, "chamber": "House", "measure_type": "Bill", "short_title": "Establishing limitations on the use of artificial intelligence and artificial intelligence technology to deliver mental health care, with exceptions for administrative support functions", "lead_sponsor": "Del. Worrell", "cosponsors": "Hite, Petitto", "topic": "Health care, insurance decisions, and AI chatbots", "status": "Failed", "status_detail": "Failed — committee substitute reported by House Health and Human Resources; died in House Finance at 2026 adjournment (March 14, 2026).", "official_site_status": "Pending (House Finance)", "last_action_date": "2026-02-03", "last_action": "To House Finance (by substitute, do pass, but first to Finance)", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=4770&year=2026&sessiontype=RS&btype=bill", "similar": "", "why": "Would limit AI in mental-health care. AI could assist only with administrative or supplementary support. Patient-care, reimbursement, and claims decisions could not be based exclusively on AI. AI could not act as a licensed professional or make independent therapeutic decisions. Requires notice that an AI companion is not a human. Civil penalties up to $10,000. Would have applied to PEIA and specified insurance policies issued or renewed on or after January 1, 2027."}, {"bill_number": "HB 5205", "session": "2026 Regular Session", "year": 2026, "chamber": "House", "measure_type": "Bill", "short_title": "Requiring the State Board of Education to create model policies on the use of technology and artifical intelligence in a public school classroom", "lead_sponsor": "Del. Stephens", "cosponsors": "Campbell, Pritt, Bell", "topic": "Education AI", "status": "Failed", "status_detail": "Failed — died in House Education at 2026 adjournment (March 14, 2026). Official short title uses the spelling 'artifical.'", "official_site_status": "Pending (House Education)", "last_action_date": "2026-02-05", "last_action": "To House Education", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=5205&year=2026&sessiontype=RS&btype=bill", "similar": "", "why": "West Virginia Balance Act. Would require the State Board of Education to publish a model AI-use policy and county boards to adopt one. Would bar educators from using generative AI to independently grade work or make high-stakes decisions, and bar students from using it for academic work unless an educator authorizes it. Also creates an AI sandbox course."}, {"bill_number": "HB 5495", "session": "2026 Regular Session", "year": 2026, "chamber": "House", "measure_type": "Bill", "short_title": "Creating certain requirements and accountability procedures regarding a student’s use of software in a public school", "lead_sponsor": "Del. Stephens", "cosponsors": "Ward, G., Bell, Ferrell, Pritt, Crouse, Drennan, Dittman", "topic": "Education AI", "status": "Failed", "status_detail": "Failed — died in House Education at 2026 adjournment (March 14, 2026).", "official_site_status": "Pending (House Education)", "last_action_date": "2026-02-13", "last_action": "To House Education", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=5495&year=2026&sessiontype=RS&btype=bill", "similar": "", "why": "Would restrict school software that uses artificial intelligence to analyze a student's emotions, behavior, or attention, except for listed instructional uses, and would require disclosure of AI components. Broader than AI, but it directly regulates AI functions in student software."}, {"bill_number": "HB 5548", "session": "2026 Regular Session", "year": 2026, "chamber": "House", "measure_type": "Bill", "short_title": "Stop Non-Consensual Distribution of Intimate Deep Fake Media Act", "lead_sponsor": "Del. Kimble", "cosponsors": "Howell, T., Mazzocchi", "topic": "Intimate deepfakes", "status": "Failed", "status_detail": "Failed — died in House Judiciary at 2026 adjournment (March 14, 2026).", "official_site_status": "Pending (House Judiciary)", "last_action_date": "2026-02-16", "last_action": "To House Judiciary", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm?input=5548&year=2026&sessiontype=RS&btype=bill", "similar": "SB 454 (2026)", "why": "House companion to SB 454. Would criminalize nonconsensual distribution of an intimate deep fake."}], "resolutions": [{"bill_number": "HCR 94", "session": "2025 Regular Session", "year": 2025, "chamber": "House", "measure_type": "Resolution", "short_title": "Requesting a study regarding the creating of an artificial intelligence elective course to be offered in high schools", "lead_sponsor": "Del. J. Cannon", "cosponsors": "Holstein, Rohrbach, Riley, Maynor, Hanshaw (Mr. Speaker), Linville, Hornby, Chiarelli, Funkhouser, Street", "topic": "Study or planning resolution", "status": "Failed", "status_detail": "Not adopted. Referred to House Rules on March 18, 2025, and went no further. A concurrent resolution; it would not have changed the Code.", "official_site_status": "Pending (House Rules)", "last_action_date": "2025-03-18", "last_action": "To House Rules", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/bill_status/resolution_history.cfm?year=2025&sessiontype=RS&input4=94&billtype=cr&houseorig=h", "similar": "", "why": "Would have asked the Joint Committee on Government and Finance to study an Artificial Intelligence Education Program as a public high-school elective and report to the 2026 session. Included because it is an introduced AI policy measure. It is not a regulatory bill."}, {"bill_number": "HCR 4", "session": "2026 Regular Session", "year": 2026, "chamber": "House", "measure_type": "Resolution", "short_title": "Requesting the Joint Committee on Technology & Infrastructure to establish a Genesis Working Group to coordinate statewide planning for artificial intelligence, high-performance computing, digital infrastructure, and energy-based economic development", "lead_sponsor": "Del. Linville", "cosponsors": "Howell, G., Hillenbrand, Cannon, J., Gearheart, Bell, Drennan, Moore, Campbell, Crouse, Green", "topic": "Study or planning resolution", "status": "Failed", "status_detail": "Not adopted by either chamber. House Energy and Public Works recommended adoption on January 30, 2026, and sent it to House Rules. Died at 2026 adjournment (March 14, 2026).", "official_site_status": "Pending (House Rules)", "last_action_date": "2026-01-30", "last_action": "To House Rules (committee recommended 'Be adopted')", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/bill_status/resolution_history.cfm?year=2026&sessiontype=RS&input4=4&billtype=cr&houseorig=h", "similar": "", "why": "Would have asked for a Genesis Working Group of legislators and agency representatives to coordinate statewide planning for AI, high-performance computing, digital infrastructure, and energy-based economic development. A resolution, not a change to the Code."}, {"bill_number": "SR 28", "session": "2026 Regular Session", "year": 2026, "chamber": "Senate", "measure_type": "Resolution", "short_title": "Expressing support for I-68 Energy Manufacturing AI Corridor", "lead_sponsor": "Sen. Clements", "cosponsors": "Azinger, Barnhart, Chapman, Garcia, Oliverio, Rose, Weld, Taylor", "topic": "Support resolution", "status": "Adopted", "status_detail": "Adopted by the Senate by voice vote on February 9, 2026. A one-chamber resolution. It does not regulate AI and does not change the Code.", "official_site_status": "Adopted", "last_action_date": "2026-02-09", "last_action": "Completed legislative action; adopted by voice vote", "effective_date": "", "chapter": "", "url": "https://www.wvlegislature.gov/bill_status/resolution_history.cfm?year=2026&sessiontype=RS&input4=28&billtype=r&houseorig=s", "similar": "", "why": "Expresses Senate support for the I-68 Energy Manufacturing AI Corridor. Included so the tracker does not miss an adopted AI measure. It is not a regulatory bill."}]};
+const NTFY = "wv-ai-leg-8f3c2a91";
+document.getElementById("ntfy-link").href = "https://ntfy.sh/" + NTFY;
+
+let view = "bills";
+let sortKey = "bill_number";
+let sortDir = 1;
+
+function current() { return view === "bills" ? DATA.bills : DATA.resolutions; }
+
+function unique(arr, key) {
+  return [...new Set(arr.map(r => r[key]))].sort();
+}
+function fillSelect(id, values) {
+  const sel = document.getElementById(id);
+  const keep = sel.value;
+  while (sel.options.length > 1) sel.remove(1);
+  values.forEach(v => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = v;
+    sel.appendChild(o);
+  });
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+function setView(v) {
+  view = v;
+  document.getElementById("tab-bills").classList.toggle("on", v === "bills");
+  document.getElementById("tab-res").classList.toggle("on", v === "resolutions");
+  const rows = current();
+  fillSelect("f-session", unique(rows, "session"));
+  fillSelect("f-status", unique(rows, "status"));
+  fillSelect("f-topic", unique(rows, "topic"));
+  render();
+}
+function resetFilters() {
+  ["f-session","f-status","f-topic"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("f-q").value = "";
+  render();
+}
+function filtered() {
+  const session = document.getElementById("f-session").value;
+  const status = document.getElementById("f-status").value;
+  const topic = document.getElementById("f-topic").value;
+  const q = document.getElementById("f-q").value.trim().toLowerCase();
+  return current().filter(r => {
+    if (session && r.session !== session) return false;
+    if (status && r.status !== status) return false;
+    if (topic && r.topic !== topic) return false;
+    if (q) {
+      const blob = [r.bill_number, r.short_title, r.lead_sponsor, r.topic, r.why, r.cosponsors].join(" ").toLowerCase();
+      if (!blob.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => {
+    const av = (a[sortKey] || "").toString();
+    const bv = (b[sortKey] || "").toString();
+    return av.localeCompare(bv, undefined, {numeric: true}) * sortDir;
+  });
+}
+function esc(s) {
+  return (s || "").replace(/[&<>"']/g, function (c) {
+    if (c === "&") return "&amp;";
+    if (c === "<") return "&lt;";
+    if (c === ">") return "&gt;";
+    if (c === '"') return "&quot;";
+    return "&#39;";
+  });
+}
+function render() {
+  const rows = filtered();
+  document.getElementById("countline").textContent =
+    rows.length + " of " + current().length + (view === "bills" ? " regulation bills" : " AI resolutions") + " shown. Click a column heading to sort.";
+  const tb = document.getElementById("tbody");
+  tb.innerHTML = rows.map(r => `
+    <tr>
+      <td><strong>${esc(r.bill_number)}</strong></td>
+      <td>${esc(r.session.replace(" Regular Session",""))}</td>
+      <td><div class="title">${esc(r.short_title)}</div><div class="why">${esc(r.why)}</div></td>
+      <td>${esc(r.lead_sponsor)}</td>
+      <td>${esc(r.topic)}</td>
+      <td><span class="pill ${esc(r.status)}">${esc(r.status)}</span><div class="why">${esc(r.last_action)}</div></td>
+      <td>${esc(r.last_action_date)}</td>
+      <td><a href="${esc(r.url)}">Bill page</a></td>
+    </tr>`).join("");
+}
+document.querySelectorAll("th[data-k]").forEach(th => {
+  th.addEventListener("click", () => {
+    const k = th.dataset.k;
+    if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; }
+    render();
+  });
+});
+function stats() {
+  const b = DATA.bills;
+  const cards = [
+    [b.length, "Regulation bills"],
+    [b.filter(x => x.status === "Enacted").length, "Enacted"],
+    [b.filter(x => x.status === "Failed").length, "Failed"],
+    [b.filter(x => x.year === 2025).length, "2025 session"],
+    [b.filter(x => x.year === 2026).length, "2026 session"],
+  ];
+  document.getElementById("stats").innerHTML = cards.map(([n, l]) =>
+    `<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+}
+async function loadAlert() {
+  try {
+    const res = await fetch("alerts/latest.json", {cache: "no-store"});
+    if (!res.ok) return;
+    const a = await res.json();
+    const box = document.getElementById("alert");
+    const actions = (a.actions && a.actions.length) ? a.actions.map(esc).join("; ") : "None.";
+    const news = (a.new_bills && a.new_bills.length) ? a.new_bills.map(esc).join("; ") : "None.";
+    box.innerHTML = `
+      <h2>Weekly alert — week of ${esc(a.week_of)}</h2>
+      <p>Checked ${esc(a.checked)}.</p>
+      <p class="flag">Bills with a new action: ${actions}</p>
+      <p class="flag">New AI bills filed, including any 2027 regular-session bill: ${news}</p>
+      <p>${esc(a.summary || "")}</p>`;
+  } catch (e) { /* keep the embedded baseline */ }
+}
+stats();
+setView("bills");
+loadAlert();
+</script>
+</body>
+</html>
