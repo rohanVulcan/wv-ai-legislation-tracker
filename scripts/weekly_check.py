@@ -68,11 +68,11 @@ def main():
     if a[0]>iso:continue
     msg=f"[{v['bill_number']} · {v['session']}]({v['url']}) — {a[0]}: {a[1]} {a[2]}";aid=key+'|'+repr(a)
     if bstart<=a[0]<=bend:actlines.append(msg)
-    elif a[0]<bstart and prev and tuple(a) not in known:st['late_actions'][aid]={'reported':iso,'msg':msg}
+    elif a[0]<bstart and prev and tuple(a) not in known:st['late_actions'][aid]={'reported':iso,'report_week':week,'msg':msg}
    date,ch,desc=rows[0];la=(ch+': ' if ch else '')+desc
    if (date,la)!=(v['last_action_date'],v['last_action']):v.update(last_action_date=date,last_action=la);newrec=True
  if newrec:d['as_of']=iso;put('bills.json',d)
- extra=[v['msg'] for v in st['late_actions'].values() if bstart<=v['reported']<=iso];checked=[];queue=[]
+ extra=[v['msg'] for v in st['late_actions'].values() if v.get('report_week')==week];checked=[];queue=[]
  for y,ss in [(2027,'RS')]+([(2026,f'{i}X') for i in range(1,8)] if today.year<=2026 else []):
   try:ls=index(y,ss);checked.append(f'{y} {ss}: {len(ls)} posted bill entries.');queue.extend(r for r in ls if r[0] not in st['screened'])
   except Exception as e:errors.append(f'{y} {ss} index: {e}')
@@ -83,13 +83,14 @@ def main():
    try:key,flag=f.result()
    except Exception as e:
     errors.append(f'{r[0]}: {e}');
-    if pat.search(r[2]) and r[0] not in st['flags']:st['flags'][r[0]]={'label':r[1],'session':r[0].rsplit('-',1)[0],'title':r[2],'url':r[3],'text_url':r[3],'filed':None,'found':iso,'match':'title match; text pending','excerpt':r[2]}
+    if pat.search(r[2]) and r[0] not in st['flags']:st['flags'][r[0]]={'label':r[1],'session':r[0].rsplit('-',1)[0],'title':r[2],'url':r[3],'text_url':r[3],'filed':None,'found':iso,'report_week':week,'match':'title match; text pending','excerpt':r[2]}
     continue
    st['screened'][key]=iso
    if flag:
+    flag['report_week']=st['flags'].get(key,{}).get('report_week',week)
     if key in st['flags']:flag['found']=st['flags'][key]['found']
     st['flags'][key]=flag
- flags=[v for v in st['flags'].values() if bstart<=v['found']<=iso];newlines=[f"[{v['label']} · {v['session']}]({v['url']}) — {v['title']} (filed/introduced: {v['filed'] or 'not yet verified'}; first identified {v['found']}; [text]({v['text_url']}), match: {v['match']})." for v in sorted(flags,key=lambda r:(r['found'],r['label']))];actlines=sorted(set(actlines));summary=f'Actions from {bstart} through {bend} (Eastern); filings through {iso}.';report={'week_of':week,'through':bend,'checked':iso,'summary':summary,'actions':actlines,'new_bills':newlines,'backfills':sorted(set(extra)),'errors':errors,'indexes':checked};(R/'alerts').mkdir(exist_ok=True)
+ flags=[v for v in st['flags'].values() if v.get('report_week')==week];newlines=[f"[{v['label']} · {v['session']}]({v['url']}) — {v['title']} (filed/introduced: {v['filed'] or 'not yet verified'}; first identified {v['found']}; [text]({v['text_url']}), match: {v['match']})." for v in sorted(flags,key=lambda r:(r['found'],r['label']))];actlines=sorted(set(actlines));summary=f'Actions from {bstart} through {bend} (Eastern); filings through {iso}.';report={'week_of':week,'through':bend,'checked':iso,'summary':summary,'actions':actlines,'new_bills':newlines,'backfills':sorted(set(extra)),'errors':errors,'indexes':checked};(R/'alerts').mkdir(exist_ok=True)
  put('data/monitor-v2.json',st);put('alerts/latest.json',report);hist=[h for h in oldhist if h.get('week_of')!=week]+[report];hist.sort(key=lambda r:r['week_of']);put('alerts/history.json',hist);(R/'alerts/LAST_CHECKED.txt').write_text(iso+'\n')
  def lines(ls):return '\n'.join('- '+v for v in ls) if ls else ('No matches in records successfully read; see coverage warnings.' if errors else 'None.')
  body=f"# WV AI bill alert — week of {week}\n\n{summary}\n\n## Tracked bills with a dated action\n{lines(actlines)}\n\n## Newly identified AI filings — 2027 regular session and any late 2026 special session\n{lines(newlines)}\n\nKeyword matches are leads for analyst confirmation, not automatically confirmed AI bills. Unread texts are retried.\n\n## Older actions newly posted or corrected\n{lines(report['backfills'])}\n\n## Source coverage\n{len(items)} tracked bills (including the related-policy list).\n"+'\n'.join('- '+v for v in checked)+'\n';

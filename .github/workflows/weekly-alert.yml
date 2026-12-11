@@ -37,7 +37,12 @@ jobs:
           WEEK=$(jq -r .week_of alerts/latest.json)
           TITLE="WV AI bill alert — week of ${WEEK}"
           ID=$(gh issue list --state all --limit 200 --json number,title --jq ".[] | select(.title == \"${TITLE}\") | .number" | head -1)
-          if [ -n "$ID" ]; then gh issue edit "$ID" --body-file alerts/latest.md; else gh issue create --title "$TITLE" --body-file alerts/latest.md; fi
+          if [ -n "$ID" ]; then
+            gh issue edit "$ID" --body-file alerts/latest.md
+            if [ "$GITHUB_EVENT_NAME" = schedule ]; then gh issue comment "$ID" --body "The weekly check is complete. The issue above now covers the full reporting week."; fi
+          else
+            gh issue create --title "$TITLE" --body-file alerts/latest.md
+          fi
       - name: Request a refresh of the public dashboard and RSS feed
         env:
           GH_TOKEN: ${{ github.token }}
