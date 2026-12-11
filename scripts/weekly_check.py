@@ -134,9 +134,17 @@ def main():
             sessions_checked.append(f"{label}: {len(bills)} bills posted")
             for b in bills:
                 key = b["number"].replace(" ", "") + "|" + str(b["year"]) + "|" + b["session"]
-                if key in seen:
-                    continue
+                already = key in seen or any(
+                    x["bill_number"].replace(" ", "") == b["number"].replace(" ", "") and int(x["year"]) == int(b["year"])
+                    for x in tracked
+                )
                 seen.add(key)
+                if already:
+                    continue
+                # A 2025 or 2026 regular-session bill that is not already tracked is still
+                # worth a look, but only if it was not in the baseline list. The seen file
+                # is that baseline. New alerts are for bills absent from it: 2027 filings,
+                # special-session bills, and anything introduced after this tracker was built.
                 title_hit = bool(AI_TITLE.search(b["title"]))
                 text_hit = False
                 snippet = ""
