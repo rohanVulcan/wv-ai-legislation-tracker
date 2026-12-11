@@ -1,278 +1,104 @@
-#!/usr/bin/env python3
-"""Weekly check of West Virginia AI bills against the Legislature's bill-status pages.
+"""Weekly public digest. Never mark an unread filing as screened."""
+import concurrent.futures as cf,datetime as dt, json,re,os,threading,sys,time
+from pathlib import Path
+from urllib.parse import urljoin,parse_qs,urlparse,quote
+from zoneinfo import ZoneInfo
+from email.utils import format_datetime
+import xml.etree.ElementTree as E
+import requests
+from bs4 import BeautifulSoup as Soup
+R=Path(__file__).resolve().parents[1];BASE='https://www.wvlegislature.gov';SITE='https://rohanvulcan.github.io/wv-ai-legislation-tracker/';GIT='https://github.com/rohanVulcan/wv-ai-legislation-tracker';today=dt.datetime.now(ZoneInfo('America/New_York')).date();mon=today-dt.timedelta(days=today.weekday());end=(mon-dt.timedelta(days=1) if today.weekday()==0 or os.getenv('GITHUB_EVENT_NAME')=='schedule' else today);start=end-dt.timedelta(days=end.weekday());iso=today.isoformat();errors=[];local=threading.local()
+def get(url):
+ if not hasattr(local,'s'):local.s=requests.Session();local.s.headers['User-Agent']='WV-legislative-monitor/2.0 (weekly public bill record check)'
+ for i in range(3):
+  try:
+   r=local.s.get(url,timeout=(8,24));r.raise_for_status();return Soup(r.content,'lxml')
+  except requests.RequestException:
+   if i==2:raise
+   time.sleep(1+i)
+def txt(e):return ' '.join(e.get_text(' ',strip=True).split())
+def actions(s):
+ rows=[]
+ for tr in s.select('#action-table tr'):
+  c=[txt(e) for e in tr.select('td')];
+  if len(c)>2 and re.fullmatch(r'\d+/\d+/\d+',c[2]):rows.append([dt.datetime.strptime(c[2],'%m/%d/%y').date().isoformat(),c[0],c[1]])
+ if not rows:raise ValueError('missing or unreadable official Actions table')
+ return sorted(rows,key=lambda a:a[0],reverse=True)
+def put(path,x): (R/path).write_text(json.dumps(x,ensure_ascii=False,indent=2)+'\n')
+def read(path):return json.loads((R/path).read_text())
+pat=re.compile(r'\bAI\b|artificial(?:ly)?[- ](?:intelligen(?:t|ce)|generated)|machine[- ]learning|deep[ -]?fake|synthetic (?:media|content|imag\w*|voice|audio|video)|fabricated (?:intimate|sexual)|digital (?:forger\w*|replica)|digitally (?:manipulated|fabricated)|generative (?:model|system)|foundation model|large language model|chat[ -]?bot|virtual companion|facial (?:recognition|analysis)|face geometry|age estimation|automated (?:decision|employment|profiling|processing)|solely automated|algorithmic(?:ally)?|machine.based system|predictive analytics|recommender system|computer[- ]generated (?:visual|sexual|intimate|image)|voice clon(?:ing|e)|autonomous computational|automated license.plate|digital impersonation',re.I)
+def index(y,ss):
+ u=f'{BASE}/Bill_Status/Bills_all_bills.cfm?year={y}&sessiontype={ss}&btype=bill';s=get(u);text=txt(s);ls=[]
+ for tr in s.select('tr'):
+  c=tr.select(':scope > td');
+  if len(c)<2 or not c[0].a:continue
+  num=txt(c[0]);a=c[0].a
+  if re.fullmatch(r'[SH]B\s*\d+',num,re.I):ls.append((f'{y}-{ss}-{num.replace(" ","").upper()}',num,txt(c[1]),urljoin(u,a['href'])))
+ if not ls and not ('All Bills' in text and str(y) in text and ('Filter by Chamber' in text or 'does not exist' in text)):raise ValueError('unrecognized session index; not recorded as empty')
+ count=re.search(r'([\d,]+) Total Bills',text)
+ if count and int(count[1].replace(',',''))!=len(ls):raise ValueError('index row count mismatch')
+ return ls
 
-Run from the repository root. Writes alerts/latest.json, alerts/history.json,
-feed.xml, and prints an alert body to alerts/latest.md.
-"""
-import json, re, urllib.request, urllib.error, datetime, os, sys
-from html.parser import HTMLParser
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-os.chdir(ROOT)
-UA = "WV-AI-bill-tracker/1.0 (state-agency legislative tracker; +https://www.wvlegislature.gov)"
-TODAY = datetime.date.today()
-# Week starts Monday.
-WEEK_OF = TODAY - datetime.timedelta(days=TODAY.weekday())
-
-AI_TITLE = re.compile(
-    r"artific|deep[\s-]?fake|synthetic media|chatbot|facial recog|"
-    r"\bAI\b|computer-generated|fabricated intimate",
-    re.I,
-)
-AI_TEXT = re.compile(
-    r"artificial intelligence|deep[\s-]?fake|synthetic media|\bchatbot\b|"
-    r"AI-generated|AI generated|AI tool|AI algorithm|fabricated intimate|"
-    r"facial recognition",
-    re.I,
-)
-
-def fetch(url, timeout=45):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read()
-            return resp.status, raw.decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        return e.code, ""
-    except Exception as e:
-        return 0, "ERROR " + str(e)
-
-def strip(html):
-    text = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
-    text = re.sub(r"<style[\s\S]*?</style>", " ", text, flags=re.I)
-    text = re.sub(r"<[^>]+>", " ", text)
-    text = text.replace("&nbsp;", " ").replace("&#160;", " ")
-    return re.sub(r"\s+", " ", text)
-
-def history_url(item):
-    return item["url"]
-
-def parse_last_action(html, item):
-    """Return (date YYYY-MM-DD or '', description) from the actions table, latest dated row."""
-    # Official pages list actions newest first in the first actions table.
-    rows = re.findall(
-        r"<tr>\s*<td[^>]*>\s*([HS])\s*</td>\s*<td[^>]*>\s*([^<]+?)\s*</td>\s*<td[^>]*>\s*(\d{2}/\d{2}/\d{2})\s*</td>",
-        html, re.I,
-    )
-    if not rows:
-        # resolution pages sometimes omit a chamber cell pattern; fall back to stored value
-        return item.get("last_action_date", ""), item.get("last_action", ""), False
-    # first dated row is the latest
-    chamber, desc, dt = rows[0]
-    desc = re.sub(r"\s+", " ", desc).strip()
-    mm, dd, yy = dt.split("/")
-    year = 2000 + int(yy)
-    iso = f"{year:04d}-{int(mm):02d}-{int(dd):02d}"
-    changed = iso != item.get("last_action_date") or desc != item.get("last_action")
-    return iso, f"{chamber} {desc}", changed
-
-def all_bills_url(year, session):
-    return (
-        "https://www.wvlegislature.gov/bill_status/Bills_all_bills.cfm"
-        f"?year={year}&sessiontype={session}&btype=bill"
-    )
-
-def parse_bill_list(html):
-    out = []
-    for m in re.finditer(
-        r'Bills_history\.cfm\?input=(\d+)&year=(\d+)&sessiontype=([^"&]+)&btype=bill"[^>]*>\s*([^<]+)</a>\s*</td>\s*<td[^>]*>\s*([^<]*)',
-        html, re.I,
-    ):
-        num, year, session, label, title = m.groups()
-        label = re.sub(r"\s+", " ", label).strip()
-        title = re.sub(r"\s+", " ", title).strip()
-        out.append({"number": label, "num": num, "year": int(year), "session": session, "title": title})
-    return out
+def screen(row):
+ key,num,title,page=row;y,ss,b=key.split('-');s=get(page);docs=[]
+ for a in s.select('table.bstat a[href]'):
+  doc=parse_qs(urlparse(a['href']).query).get('billdoc',[''])[0]
+  if doc and txt(a).lower()=='html' and doc not in docs:docs.append(doc)
+ docs.sort(key=lambda f:(not bool(re.search(r' (intr|org)\.',f,re.I)),f));
+ if not docs:raise ValueError('no posted bill text yet; will retry')
+ doc=docs[0];u=f'{BASE}/Bill_Text_HTML/{y}_SESSIONS/{ss}/bills/'+quote(doc);t=txt(get(u));
+ if len(t)<200 or not re.search(r'legislature|A BILL|Be it enacted',t,re.I):raise ValueError('unrecognized bill text; will retry')
+ m=pat.search(t);mt=pat.search(title)
+ if not (m or mt):return key,None
+ try:acts=actions(s);filed=min((a[0] for a in acts if re.search(r'filed for introduction|introduced in|originat',a[2],re.I)),default=None)
+ except ValueError:filed=None
+ return key,{'label':num,'session':f'{y} {ss}','title':title,'url':page,'text_url':u,'filed':filed,'found':iso,'match':(m or mt)[0],'excerpt':(t[max(0,m.start()-55):m.end()+90] if m else title)}
 
 def main():
-    data = json.load(open("bills.json"))
-    actions = []
-    errors = []
-    tracked = data["bills"] + data.get("resolutions", [])
-    for item in tracked:
-        status, html = fetch(item["url"])
-        if status != 200 or not html or html.startswith("ERROR"):
-            errors.append(f"{item['bill_number']}: could not read official page (HTTP {status})")
-            continue
-        iso, desc, _changed = parse_last_action(html, item)
-        stored = item.get("last_action_date") or ""
-        # Alert only when the official page shows a later dated action than the tracker.
-        if iso and stored and iso > stored:
-            actions.append(
-                f"{item['bill_number']} ({item['session']}): {desc} on {iso} "
-                f"(tracker previously showed {stored} — {item.get('last_action')}). "
-                f"{item['url']}"
-            )
-            item["last_action_date"] = iso
-            item["last_action"] = desc
-            item["status_detail"] = (item.get("status_detail") or "") + f" Updated by weekly check on {TODAY.isoformat()}: {desc}."
-
-    # New bills: 2027 regular, and any special-session lists, plus current year if a new regular list appears.
-    known = {b["bill_number"].replace(" ", "") + "|" + str(b["year"]) for b in tracked}
-    # also known from a scanned file
-    scanned_path = "data/seen_bills.json"
-    os.makedirs("data", exist_ok=True)
-    seen = set(json.load(open(scanned_path))) if os.path.exists(scanned_path) else set()
-    new_ai = []
-    sessions_checked = []
-    years = sorted({TODAY.year, TODAY.year + 1, 2027})
-    session_types = ["RS", "1X", "2X", "3X"]
-    for year in years:
-        for st in session_types:
-            if st != "RS" and year < TODAY.year:
-                continue
-            url = all_bills_url(year, st)
-            status, html = fetch(url)
-            label = f"{year} {st}"
-            if status != 200:
-                sessions_checked.append(f"{label}: HTTP {status}")
-                continue
-            bills = parse_bill_list(html)
-            if not bills:
-                sessions_checked.append(f"{label}: no bill list posted")
-                continue
-            sessions_checked.append(f"{label}: {len(bills)} bills posted")
-            for b in bills:
-                key = b["number"].replace(" ", "") + "|" + str(b["year"]) + "|" + b["session"]
-                already = key in seen or any(
-                    x["bill_number"].replace(" ", "") == b["number"].replace(" ", "") and int(x["year"]) == int(b["year"])
-                    for x in tracked
-                )
-                seen.add(key)
-                if already:
-                    continue
-                # A 2025 or 2026 regular-session bill that is not already tracked is still
-                # worth a look, but only if it was not in the baseline list. The seen file
-                # is that baseline. New alerts are for bills absent from it: 2027 filings,
-                # special-session bills, and anything introduced after this tracker was built.
-                title_hit = bool(AI_TITLE.search(b["title"]))
-                text_hit = False
-                snippet = ""
-                # Text-scan only bills whose titles do not already settle the question,
-                # and only for 2027+ or special sessions, to keep the weekly job short.
-                if (not title_hit) and (b["year"] >= 2027 or b["session"] != "RS"):
-                    kind = "sb" if b["number"].upper().startswith("SB") else "hb"
-                    turl = (
-                        "https://www.wvlegislature.gov/bill_status/bills_text.cfm"
-                        f"?billdoc={kind}{b['num']}%20intr.htm&yr={b['year']}&sesstype={b['session']}&i={b['num']}"
-                    )
-                    ts, thtml = fetch(turl)
-                    if ts == 200:
-                        plain = strip(thtml)
-                        m = AI_TEXT.search(plain)
-                        if m:
-                            text_hit = True
-                            snippet = plain[max(0, m.start()-60):m.end()+80]
-                if title_hit or text_hit:
-                    page = (
-                        "https://www.wvlegislature.gov/Bill_Status/Bills_history.cfm"
-                        f"?input={b['num']}&year={b['year']}&sessiontype={b['session']}&btype=bill"
-                    )
-                    why = "title" if title_hit else "bill text"
-                    new_ai.append(f"{b['number']} ({b['year']} {b['session']}) — {b['title']} [{why}] {page}")
-
-    json.dump(sorted(seen), open(scanned_path, "w"), indent=2)
-    json.dump(data, open("bills.json", "w"), indent=2)
-
-    if actions:
-        action_line = "; ".join(actions)
-    else:
-        action_line = "None."
-    if new_ai:
-        new_line = "; ".join(new_ai)
-    else:
-        new_line = "None."
-    summary = (
-        f"Checked {len(tracked)} tracked measures on {TODAY.isoformat()}. "
-        + " ".join(sessions_checked)
-    )
-    if errors:
-        summary += " Read errors: " + "; ".join(errors)
-
-    alert = {
-        "week_of": WEEK_OF.isoformat(),
-        "checked": TODAY.isoformat(),
-        "actions": actions,
-        "new_bills": new_ai,
-        "sessions_checked": sessions_checked,
-        "errors": errors,
-        "summary": summary,
-    }
-    os.makedirs("alerts", exist_ok=True)
-    json.dump(alert, open("alerts/latest.json", "w"), indent=2)
-    hist_path = "alerts/history.json"
-    hist = json.load(open(hist_path)) if os.path.exists(hist_path) else []
-    hist = [h for h in hist if h.get("week_of") != alert["week_of"]]
-    hist.append(alert)
-    json.dump(hist, open(hist_path, "w"), indent=2)
-
-    md = []
-    md.append(f"# West Virginia AI bill alert — week of {WEEK_OF.isoformat()}")
-    md.append("")
-    md.append(f"Checked {TODAY.isoformat()} against the West Virginia Legislature bill-status system.")
-    md.append("")
-    md.append("## Tracked bills with a new action")
-    md.append(action_line if actions else "None.")
-    md.append("")
-    md.append("## New AI bills filed")
-    md.append("Includes any new AI bill for the 2027 regular session and any special session.")
-    md.append("")
-    if new_ai:
-        for line in new_ai:
-            md.append(f"- {line}")
-    else:
-        md.append("None.")
-    md.append("")
-    md.append("## Sessions checked")
-    for line in sessions_checked:
-        md.append(f"- {line}")
-    if errors:
-        md.append("")
-        md.append("## Pages that could not be read")
-        for line in errors:
-            md.append(f"- {line}")
-    md.append("")
-    md.append("Dashboard: https://rohanvulcan.github.io/wv-ai-legislation-tracker/")
-    md.append("Official source: https://www.wvlegislature.gov/bill_status/bill_status.cfm")
-    body = "\n".join(md) + "\n"
-    open("alerts/latest.md", "w").write(body)
-    open(f"alerts/{WEEK_OF.isoformat()}.md", "w").write(body)
-
-    # RSS
-    items = []
-    for h in reversed(hist[-12:]):
-        title = "WV AI bill alert — week of " + h["week_of"]
-        if h.get("actions") or h.get("new_bills"):
-            title += " — updates"
-        else:
-            title += " — no new actions"
-        desc = "New actions: " + ("; ".join(h.get("actions") or []) or "None.")
-        desc += " New AI bills: " + ("; ".join(h.get("new_bills") or []) or "None.")
-        items.append((title, h["checked"], desc))
-    rss_items = []
-    for title, checked, desc in items:
-        rss_items.append(
-            "<item><title>" + _xml(title) + "</title>"
-            "<pubDate>" + checked + "</pubDate>"
-            "<description>" + _xml(desc) + "</description></item>"
-        )
-    rss = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<rss version="2.0"><channel>'
-        '<title>West Virginia AI legislation weekly alert</title>'
-        '<description>New actions on tracked AI bills, and any new AI bill filed for the 2027 regular session.</description>'
-        '<link>https://www.wvlegislature.gov/bill_status/bill_status.cfm</link>'
-        + "".join(rss_items) +
-        '</channel></rss>\n'
-    )
-    open("feed.xml", "w").write(rss)
-    open("alerts/LAST_CHECKED.txt", "w").write(TODAY.isoformat() + "\n")
-    print(body)
-    return 0
-
-def _xml(s):
-    return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+ d=read('bills.json');st=read('data/monitor-v2.json');items=d['bills'];actlines=[];bstart=start.isoformat();bend=end.isoformat();week=bstart;oldhist=read('alerts/history.json') if (R/'alerts/history.json').exists() else [];newrec=False
+ def load(item):return actions(get(item['url']))
+ with cf.ThreadPoolExecutor(4) as pool:
+  fut={pool.submit(load,v):v for v in items}
+  for f in cf.as_completed(fut):
+   v=fut[f];key=v['key'];
+   try:rows=f.result()
+   except Exception as e:errors.append(f'{key}: {e}');continue
+   prev=st['actions'].get(key,[]);known={tuple(a) for a in prev};st['actions'][key]=rows
+   for a in rows:
+    if a[0]>iso:continue
+    msg=f"[{v['bill_number']} · {v['session']}]({v['url']}) — {a[0]}: {a[1]} {a[2]}";aid=key+'|'+repr(a)
+    if bstart<=a[0]<=bend:actlines.append(msg)
+    elif a[0]<bstart and prev and tuple(a) not in known:st['late_actions'][aid]={'reported':iso,'msg':msg}
+   date,ch,desc=rows[0];la=(ch+': ' if ch else '')+desc
+   if (date,la)!=(v['last_action_date'],v['last_action']):v.update(last_action_date=date,last_action=la);newrec=True
+ if newrec:d['as_of']=iso;put('bills.json',d)
+ extra=[v['msg'] for v in st['late_actions'].values() if bstart<=v['reported']<=iso];checked=[];queue=[]
+ for y,ss in [(2027,'RS')]+([(2026,f'{i}X') for i in range(1,8)] if today.year<=2026 else []):
+  try:ls=index(y,ss);checked.append(f'{y} {ss}: {len(ls)} posted bill entries.');queue.extend(r for r in ls if r[0] not in st['screened'])
+  except Exception as e:errors.append(f'{y} {ss} index: {e}')
+ with cf.ThreadPoolExecutor(4) as pool:
+  fs={pool.submit(screen,r):r for r in queue}
+  for f in cf.as_completed(fs):
+   r=fs[f]
+   try:key,flag=f.result()
+   except Exception as e:
+    errors.append(f'{r[0]}: {e}');
+    if pat.search(r[2]) and r[0] not in st['flags']:st['flags'][r[0]]={'label':r[1],'session':r[0].rsplit('-',1)[0],'title':r[2],'url':r[3],'text_url':r[3],'filed':None,'found':iso,'match':'title match; text pending','excerpt':r[2]}
+    continue
+   st['screened'][key]=iso
+   if flag:
+    if key in st['flags']:flag['found']=st['flags'][key]['found']
+    st['flags'][key]=flag
+ flags=[v for v in st['flags'].values() if bstart<=v['found']<=iso];newlines=[f"[{v['label']} · {v['session']}]({v['url']}) — {v['title']} (filed/introduced: {v['filed'] or 'not yet verified'}; first identified {v['found']}; [text]({v['text_url']}), match: {v['match']})." for v in sorted(flags,key=lambda r:(r['found'],r['label']))];actlines=sorted(set(actlines));summary=f'Actions from {bstart} through {bend} (Eastern); filings through {iso}.';report={'week_of':week,'through':bend,'checked':iso,'summary':summary,'actions':actlines,'new_bills':newlines,'backfills':sorted(set(extra)),'errors':errors,'indexes':checked};(R/'alerts').mkdir(exist_ok=True)
+ put('data/monitor-v2.json',st);put('alerts/latest.json',report);hist=[h for h in oldhist if h.get('week_of')!=week]+[report];hist.sort(key=lambda r:r['week_of']);put('alerts/history.json',hist);(R/'alerts/LAST_CHECKED.txt').write_text(iso+'\n')
+ def lines(ls):return '\n'.join('- '+v for v in ls) if ls else ('No matches in records successfully read; see coverage warnings.' if errors else 'None.')
+ body=f"# WV AI bill alert — week of {week}\n\n{summary}\n\n## Tracked bills with a dated action\n{lines(actlines)}\n\n## Newly identified AI filings — 2027 regular session and any late 2026 special session\n{lines(newlines)}\n\nKeyword matches are leads for analyst confirmation, not automatically confirmed AI bills. Unread texts are retried.\n\n## Older actions newly posted or corrected\n{lines(report['backfills'])}\n\n## Source coverage\n{len(items)} tracked bills (including the related-policy list).\n"+'\n'.join('- '+v for v in checked)+'\n';
+ if errors:body+='\n**Coverage warning — incomplete or pending**\n'+lines(errors)+'\n'
+ body+=f'\n[Public dashboard]({SITE}) · [Official bill indexes]({BASE}/Bill_Status/bill_status.cfm)\n';(R/'alerts/latest.md').write_text(body);(R/'alerts'/f'{week}.md').write_text(body)
+ rss=E.Element('rss',version='2.0');channel=E.SubElement(rss,'channel');
+ def el(p,t,s):E.SubElement(p,t).text=s
+ el(channel,'title','West Virginia AI legislation — weekly alert');el(channel,'link',SITE);el(channel,'description','Legislative actions and newly identified 2027 AI filings.');
+ for h in reversed(hist[-52:]):
+  it=E.SubElement(channel,'item');el(it,'title','WV AI bill alert — '+h['week_of']);u=GIT+'/blob/main/alerts/'+h['week_of']+'.md';el(it,'link',u);E.SubElement(it,'guid',isPermaLink='false').text='wv-ai-'+h['week_of']+'-'+h['checked'];el(it,'pubDate',format_datetime(dt.datetime.fromisoformat(h['checked']+'T13:00:00+00:00')));el(it,'description','Actions: '+('; '.join(h.get('actions',[])) or 'none identified')+'. New AI filings: '+('; '.join(h.get('new_bills',[])) or 'none identified')+('. Coverage incomplete.' if h.get('errors') else '.'))
+ E.ElementTree(rss).write(R/'feed.xml',encoding='utf-8',xml_declaration=True);print(body);return len(errors)
+if __name__=='__main__':main()

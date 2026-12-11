@@ -1,63 +1,51 @@
 name: Weekly AI bill alert
-
 on:
   schedule:
-    # 13:00 UTC Monday = 8:00 a.m. Eastern Standard Time.
-    - cron: "0 13 * * 1"
+    - cron: '0 13 * * 1'
   workflow_dispatch:
-
 permissions:
   contents: write
   issues: write
-
+  pages: write
+concurrency:
+  group: wv-ai-weekly-monitor
+  cancel-in-progress: false
 jobs:
-  alert:
+  weekly:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-
-      - name: Check the Legislature site
+          python-version: '3.12'
+      - name: Install parsers and workbook writer
+        run: python -m pip install --quiet requests beautifulsoup4 lxml openpyxl
+      - name: Check all tracked histories and screen posted filings
         run: python scripts/weekly_check.py
-
-      - name: Commit the alert
+      - name: Refresh spreadsheet and persist the digest
         run: |
-          git config user.name "wv-ai-tracker"
-          git config user.email "actions@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No file changes."
-          else
-            git commit -m "Weekly AI bill alert $(date -u +%F)"
-            git push
-          fi
-
-      - name: Open the weekly issue
+          python scripts/build_workbook.py
+          git config user.name wv-ai-tracker
+          git config user.email actions@users.noreply.github.com
+          git add alerts data/monitor-v2.json bills.json feed.xml WV_AI_Legislation_Tracker.xlsx
+          if ! git diff --cached --quiet; then git commit -m "Refresh WV AI weekly digest"; git push; fi
+      - name: Deliver the report to repository watchers
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TITLE="WV AI bill alert — week of $(date -u +%G-W%V)"
-          # Prefer the week-of date written by the checker.
-          if [ -f alerts/latest.md ]; then
-            WEEK=$(grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' alerts/latest.md | head -1)
-            TITLE="WV AI bill alert — week of ${WEEK}"
-          fi
-          EXISTING=$(gh issue list --search "in:title ${TITLE}" --state open --json number --jq 'length')
-          if [ "$EXISTING" != "0" ]; then
-            echo "Issue already open."
-            exit 0
-          fi
-          gh issue create --title "$TITLE" --body-file alerts/latest.md
-
-      - name: Push the alert
+          WEEK=$(jq -r .week_of alerts/latest.json)
+          TITLE="WV AI bill alert — week of ${WEEK}"
+          ID=$(gh issue list --state all --limit 200 --json number,title --jq ".[] | select(.title == \"${TITLE}\") | .number" | head -1)
+          if [ -n "$ID" ]; then gh issue edit "$ID" --body-file alerts/latest.md; else gh issue create --title "$TITLE" --body-file alerts/latest.md; fi
+      - name: Request a refresh of the public dashboard and RSS feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"
+      - name: Send the existing public push-channel copy
+        continue-on-error: true
         run: |
-          TOPIC="wv-ai-leg-8f3c2a91"
-          # ASCII title. The message body carries the full alert.
-          curl -fsS \
-            -H "Title: WV AI bill alert" \
-            -H "Tags: scroll" \
-            --data-binary @alerts/latest.md \
-            "https://ntfy.sh/${TOPIC}"
+          curl -fsS --max-time 20 -H 'Title: WV AI bill alert' --data-binary @alerts/latest.md https://ntfy.sh/wv-ai-leg-8f3c2a91
+      - name: Flag incomplete source coverage in run history
+        run: |
+          if [ "$(jq '.errors|length' alerts/latest.json)" -ne 0 ]; then echo '::error::One or more records were unreadable. The digest reports these gaps; unread filings will be retried.'; exit 1; fi

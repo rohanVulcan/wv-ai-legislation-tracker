@@ -1,10 +1,7 @@
-# West Virginia AI legislation tracker
+# West Virginia AI legislation monitor
 
-Public tracker of 2025 and 2026 West Virginia bills that would regulate artificial intelligence.
-SB 484 is on the list. Official source: the Legislature bill-status system.
+[Filter the dashboard](https://rohanvulcan.github.io/wv-ai-legislation-tracker/) · [Download the workbook](https://rohanvulcan.github.io/wv-ai-legislation-tracker/WV_AI_Legislation_Tracker.xlsx) · [Weekly issues](https://github.com/rohanVulcan/wv-ai-legislation-tracker/issues) · [RSS](https://rohanvulcan.github.io/wv-ai-legislation-tracker/feed.xml)
 
-- Dashboard: this site's home page
-- Spreadsheet: WV_AI_Legislation_Tracker.xlsx
-- Weekly alert: GitHub Action, every Monday at 8:00 a.m. Eastern Standard Time
-- RSS: feed.xml
-- Push alerts: https://ntfy.sh/wv-ai-leg-8f3c2a91
+The main collection contains West Virginia bills that would regulate AI or a covered use in the 2025–26 biennium. A separate collection holds related policy rather than inflating the regulatory count. Each record links to the official history and the supporting bill version. Source coverage, topic definitions and the distinction between an action date and an effective date are in the workbook and dashboard.
+
+The enabled weekly workflow runs Mondays at 13:00 UTC and publishes a report even when there is no activity. It reads dated action rows for both collections, checks official 2027 regular-session listings, screens titles and filed or committee-originated text, and flags possible matches for analyst review. A publication failure is not treated as a negative result. Source failures are reported and retried. Issues are delivered via GitHub notifications to watchers (email is governed by each watcher’s settings). The site, workbook, issues and RSS feed are public. The workflow additionally copies each digest to the existing public push channel.

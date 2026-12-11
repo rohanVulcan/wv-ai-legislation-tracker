@@ -1,16 +1,22 @@
 [
   {
     "week_of": "2026-12-07",
+    "through": "2026-12-10",
     "checked": "2026-12-10",
+    "summary": "Actions from 2026-12-07 through 2026-12-10 (Eastern); filings through 2026-12-10.",
     "actions": [],
     "new_bills": [],
-    "sessions_checked": [
-      "2025 RS: bill list posted; no action newer than the tracker",
-      "2026 RS: bill list posted; no action newer than the tracker",
-      "2025 and 2026 special sessions: no bill list posted",
-      "2027 RS: no bill list posted; prefiling opens 2026-12-14"
-    ],
+    "backfills": [],
     "errors": [],
-    "summary": "Checked December 10, 2026. No tracked bill has a newer official action. No 2027 AI bill is filed. The first automated run briefly listed five bills already on the tracker; that was a startup error and has been corrected. Those bills are not new."
+    "indexes": [
+      "2027 RS: 0 posted bill entries.",
+      "2026 1X: 0 posted bill entries.",
+      "2026 2X: 0 posted bill entries.",
+      "2026 3X: 0 posted bill entries.",
+      "2026 4X: 0 posted bill entries.",
+      "2026 5X: 0 posted bill entries.",
+      "2026 6X: 0 posted bill entries.",
+      "2026 7X: 0 posted bill entries."
+    ]
   }
 ]

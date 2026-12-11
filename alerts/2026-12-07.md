@@ -1,24 +1,27 @@
-# West Virginia AI bill alert — week of 2026-12-07
+# WV AI bill alert — week of 2026-12-07
 
-Checked 2026-12-10 against the West Virginia Legislature bill-status system.
+Actions from 2026-12-07 through 2026-12-10 (Eastern); filings through 2026-12-10.
 
-## Tracked bills with a new action
-
+## Tracked bills with a dated action
 None.
 
-## New AI bills filed
+## Newly identified AI filings — 2027 regular session and any late 2026 special session
+None.
 
-Includes any new AI bill for the 2027 regular session and any special session.
+Keyword matches are leads for analyst confirmation, not automatically confirmed AI bills. Unread texts are retried.
 
-None. The 2027 bill list is not posted. Prefiling opens December 14, 2026. The regular session begins January 13, 2027.
+## Older actions newly posted or corrected
+None.
 
-A first automated run listed SB 454, HB 4496, HB 4770, HB 5205, and HB 5548. Those bills are already on the tracker. They are not new filings. The check has been corrected so it will not report a bill that is already listed.
+## Source coverage
+39 tracked bills (including the related-policy list).
+- 2027 RS: 0 posted bill entries.
+- 2026 1X: 0 posted bill entries.
+- 2026 2X: 0 posted bill entries.
+- 2026 3X: 0 posted bill entries.
+- 2026 4X: 0 posted bill entries.
+- 2026 5X: 0 posted bill entries.
+- 2026 6X: 0 posted bill entries.
+- 2026 7X: 0 posted bill entries.
 
-## Sessions checked
-
-- 2025 and 2026 regular sessions: lists posted; no newer action on a tracked bill.
-- 2025 and 2026 special-session bill lists: none posted.
-- 2027 regular session: no bill list posted.
-
-Dashboard: https://rohanvulcan.github.io/wv-ai-legislation-tracker/
-Official source: https://www.wvlegislature.gov/bill_status/bill_status.cfm
+[Public dashboard](https://rohanvulcan.github.io/wv-ai-legislation-tracker/) · [Official bill indexes](https://www.wvlegislature.gov/Bill_Status/bill_status.cfm)
