@@ -224,6 +224,7 @@ def main():
         for line in errors:
             md.append(f"- {line}")
     md.append("")
+    md.append("Dashboard: https://rohanvulcan.github.io/wv-ai-legislation-tracker/")
     md.append("Official source: https://www.wvlegislature.gov/bill_status/bill_status.cfm")
     body = "\n".join(md) + "\n"
     open("alerts/latest.md", "w").write(body)

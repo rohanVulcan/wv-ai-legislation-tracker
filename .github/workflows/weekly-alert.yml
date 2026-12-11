@@ -55,6 +55,9 @@ jobs:
       - name: Push the alert
         run: |
           TOPIC="wv-ai-leg-8f3c2a91"
-          TITLE=$(head -1 alerts/latest.md | sed 's/^# //')
-          # ntfy message, public legislative status only
-          curl -fsS -H "Title: ${TITLE}" -H "Tags: scroll" --data-binary @alerts/latest.md "https://ntfy.sh/${TOPIC}"
+          # ASCII title. The message body carries the full alert.
+          curl -fsS \
+            -H "Title: WV AI bill alert" \
+            -H "Tags: scroll" \
+            --data-binary @alerts/latest.md \
+            "https://ntfy.sh/${TOPIC}"
